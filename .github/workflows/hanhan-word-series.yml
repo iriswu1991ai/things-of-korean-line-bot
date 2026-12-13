@@ -2,9 +2,8 @@ name: HANHAN daily Korean word series
 
 on:
   schedule:
-    # 08:00 Asia/Taipei every day.
-    - cron: "0 0 * * *"
-  workflow_dispatch:
+    # 20:00 Asia/Taipei every day (12:00 UTC).
+    - cron: "0 12 * * *"
 
 concurrency:
   group: hanhan-word-series
@@ -15,6 +14,7 @@ permissions:
 
 jobs:
   push-word-series:
+    if: ${{ github.event_name == 'schedule' && github.run_attempt == '1' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -36,8 +36,13 @@ jobs:
       - name: Push HANHAN Korean word series
         env:
           LINE_HANHAN_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_HANHAN_CHANNEL_ACCESS_TOKEN }}
-          HANHAN_WORD_SERIES_REQUIRE_TAIPEI_MORNING: "0"
-        run: node scripts/push-hanhan-word-series.mjs
+        run: |
+          taipei_time="$(TZ=Asia/Taipei date +%H:%M)"
+          if [ "$taipei_time" != "20:00" ]; then
+            echo "Skipped HANHAN word series: Taipei time is $taipei_time."
+            exit 0
+          fi
+          exec node scripts/push-hanhan-word-series.mjs
 
       - name: Commit word-series state
         run: |
